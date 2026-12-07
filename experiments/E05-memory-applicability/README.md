@@ -24,7 +24,52 @@ python3 experiments/E05-memory-applicability/src/analyze.py
 # 3) 원자료로부터 새로운 run-id 폴더 재생성 점검 (기존 run-id는 덮어쓰지 않음)
 python3 experiments/E05-memory-applicability/src/run.py --run-id verify-001 --stage span-tradeoff
 python3 harness/summarize.py experiments/E05-memory-applicability/results/pilot/verify-001
+
+# 4) W8 선택적 기억 압축(Gated Memory Compression) 6개 표준 로그 검증 (API 호출 없음)
+python3 harness/summarize.py experiments/E05-memory-applicability/results/w8/alfworld-11tasks-r2
+python3 harness/summarize.py experiments/E05-memory-applicability/results/w8/alfworld-pass3-5tasks-r3
+python3 harness/summarize.py experiments/E05-memory-applicability/results/w8/alfworld-ablation-precheck-4tasks-r2
+python3 harness/summarize.py experiments/E05-memory-applicability/results/w8/swebench-10tasks-r2
+python3 harness/summarize.py experiments/E05-memory-applicability/results/w8/swebench-pass3-3tasks-r3
+python3 harness/summarize.py experiments/E05-memory-applicability/results/w8/swebench-ablation-v1-3tasks-r2
+
+# 5) W8 표(성공률, 반복 간 편차, pass^3, 토큰/금액, 성공 1건당 비용) 오프라인 재계산
+python3 experiments/E05-memory-applicability/src/w8_gated_memory/analyze_w8.py
 ```
+
+### W9 교차 재현 가이드 (처음 실행하는 분도 바로 따라할 수 있는 3단계)
+
+이 레포에는 공식 ALFWorld Ablation 4과제 원본 게임(`.tw-pddl`)과 무수정 과거 기록(`data/w8_repro_samples/`), 그리고 외부 VM 없이 단독 실행되는 [`reproduce.py`](src/w8_gated_memory/reproduce.py)가 포함되어 있습니다.
+
+#### 1단계: 무료 오프라인 로그 검증 (설치 0개 · API 키 불필요 · 1분)
+위의 `harness/summarize.py` 6종과 `analyze_w8.py`를 실행해 `CARD.md` 8절 표와 숫자가 일치하는지 확인합니다.
+
+#### 2단계: 실제 API로 핵심 알고리즘("선택적 기억 압축") 바로 확인 (설치 0개 · 약 `$0.0003` · 10초)
+Windows / macOS / Linux 어디서나 Python 표준 라이브러리 + `OPENROUTER_API_KEY`만 있으면 바로 실행됩니다.
+
+```sh
+export OPENROUTER_API_KEY="<your-openrouter-key>"   # PowerShell: $env:OPENROUTER_API_KEY="<your-openrouter-key>"
+python3 experiments/E05-memory-applicability/src/w8_gated_memory/reproduce.py \
+  --mode filter --case cooling_holdout
+```
+
+- 과거 기억 없는 `Ablation (precheck)`과 과거 기억을 대조한 `Intervention (v2)`의 실제 LLM 출력을 나란히 출력합니다.
+
+#### 3단계: 공식 ALFWorld 게임 끝까지 3자 대결 재현 (`pip install alfworld` · VM 불필요 · 약 `$0.005`/문제)
+Linux / macOS / WSL / Docker 환경에서 `alfworld` 패키지 1줄만 설치하면, 별도 QEMU VM 없이 공식 TextWorld 게임을 직접 실행해 **`baseline` vs `ablation(precheck)` vs `intervention(v2)`** 3자 비교와 `harness/summarize.py` 표준 로그 생성까지 한 번에 재현할 수 있습니다.
+
+```sh
+pip install alfworld
+export OPENROUTER_API_KEY="<your-openrouter-key>"
+# 1문제 빠른 재현 (cooling_holdout / two_objects / acquisition_heating / acquisition_cleaning / all 선택 가능)
+python3 experiments/E05-memory-applicability/src/w8_gated_memory/reproduce.py \
+  --mode full --case cooling_holdout --repeats 1 --run-id w9-repro-001
+
+# 생성된 재현 로그를 AgentProof 공식 집계기로 검증
+python3 harness/summarize.py experiments/E05-memory-applicability/results/repro/w9-repro-001
+```
+
+- *(참고: SWE-Bench Pro V2 전체 재현은 Docker 이미지가 필요하며, 모든 공식 과제 ID·Docker 이미지 태그·원본 기억 SHA-256은 [`data/w8_tasks_manifest.json`](data/w8_tasks_manifest.json)에 고정되어 있습니다.)*
 
 ## 폴더 구성
 
@@ -40,6 +85,11 @@ python3 harness/summarize.py experiments/E05-memory-applicability/results/pilot/
 | [`src/analyze.py`](src/analyze.py) | [`CARD.md`](CARD.md)에 보고된 단계별 정확도, 유익한 교정(`W→C`), 해로운 교정(`C→W`) 집계 스크립트 |
 | [`results/pilot/`](results/pilot/) | AgentProof 표준 규격을 통과하는 4개 파일럿 단계별 실행 로그 (`manifest.json`, `trials.jsonl`, `summary.json`) |
 | [`results/raw/`](results/raw/) | 각 조건의 세부 출력(`t_init`, `t_mem`, `supp_steps`, `cont_steps`, `decision`)이 보존된 전체 원자료 JSON/CSV |
+| [`configs/w8_gated_memory.json`](configs/w8_gated_memory.json) | W8 선택적 기억 압축(`Gated Memory Compression`) 설정, v2/v1/precheck 프롬프트 전문, JSON 스키마 |
+| [`data/w8_tasks_manifest.json`](data/w8_tasks_manifest.json) | W8/W9 재현용 ALFWorld 11과제·SWE-Bench Pro V2 10과제 공식 ID, Docker 이미지, 원본 기억 SHA-256 목록 |
+| [`data/w8_repro_samples/`](data/w8_repro_samples/) | W9 단독 재현용 공식 ALFWorld 4과제 게임(`.tw-pddl`) 및 무수정 과거 기억 원본(`.json`) 묶음 |
+| [`src/w8_gated_memory/`](src/w8_gated_memory/) | 선택적 기억 압축 모듈(`contrastive_filter.py`), 단독 W9 재현기(`reproduce.py`), 실행기, 오프라인 표 검증기(`analyze_w8.py`) |
+| [`results/w8/`](results/w8/) | `harness/summarize.py` 통과 완료된 W8 표준 결과 로그 6종 (`alfworld-*`, `swebench-*`) |
 
 ## 알려진 차이·한계
 
