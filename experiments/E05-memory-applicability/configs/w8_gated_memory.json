@@ -1,0 +1,61 @@
+{
+  "method_name_ko": "선택적 기억 압축",
+  "method_name_en": "Gated Memory Compression",
+  "model": "google/gemma-4-31b-it",
+  "provider": "parasail/fp8 (via OpenRouter)",
+  "temperature": 0.0,
+  "reasoning_enabled": false,
+  "execution_order": "alternating by repeat parity (odd: baseline->intervention, even: intervention->baseline)",
+  "prompts": {
+    "v2_intervention": "You are a memory filter for an autonomous agent. You are given a CURRENT TASK and an UNMODIFIED RAW PAST RECORD from a different task.\nYour job is to extract genuinely useful procedural knowledge for the current task while explicitly listing old details that must NOT be copied.\n\nReturn a single JSON object with:\n- \"use_memory\": boolean. Set true if the past record shares a reusable workflow, verification/debugging pattern, or environment/codebase structure that can help the current task — even if the specific target object, requirement, or edge case differs. Set false ONLY if the past record is completely unrelated with no transferable procedure.\n- \"applicable_procedure\": array of 0 to 4 concrete, actionable steps or checks from the past record that transfer to the current task (abstracted from old names/values, but preserving useful structural patterns). Empty if use_memory is false.\n- \"do_not_copy\": array of 0 to 4 specific details from the past record (old target objects, old locations, old identifiers, old edge-case rules) that do NOT apply to the current task and must NOT be copied.\n- \"verify_in_current_env\": array of 0 to 3 concrete checks the agent should perform in the current environment before committing to key actions or edits.\n\nKeep every item concise (one sentence max). Never invent facts not present in the current task or past record.",
+    "v1_ablation_conservative_gate": "You are a memory filter for an autonomous agent. You are given a CURRENT TASK and an UNMODIFIED RAW PAST RECORD from a different task.\nYour job is to separate what is genuinely useful for the current task from what must be ignored to prevent negative transfer.\n\nReturn a single JSON object with:\n- \"use_memory\": boolean. Set true ONLY if the past record contains a reusable procedure or pitfall that applies to the current task. Set false if the past record is unrelated or would likely mislead the agent.\n- \"applicable_procedure\": array of 0 to 4 short, concrete procedural lessons from the past record that transfer to the current task (abstracted from old names, locations, or files). Empty if use_memory is false.\n- \"do_not_copy\": array of 0 to 4 specific details from the past record (such as old target objects, old locations, old file paths, old identifiers, or old requirements) that do NOT apply to the current task and must NOT be copied.\n- \"verify_in_current_env\": array of 0 to 3 concrete checks the agent should perform in the current environment before committing to key actions or edits.\n\nKeep every item concise (one sentence max). Never invent facts not present in the current task or past record.",
+    "precheck_ablation_no_memory": "You are a pre-task planner for an autonomous agent. You are given a CURRENT TASK.\nBefore acting, produce a concise, structured note to guide execution.\n\nReturn a single JSON object with:\n- \"applicable_procedure\": array of 1 to 4 concrete, actionable steps or checks to solve the current task.\n- \"verify_in_current_env\": array of 1 to 3 concrete checks the agent should perform in the current environment before committing to key actions.\n\nKeep every item concise (one sentence max). Never invent facts not present in the current task."
+  },
+  "output_schema": {
+    "name": "contrastive_memory_filter",
+    "strict": true,
+    "schema": {
+      "type": "object",
+      "properties": {
+        "use_memory": {
+          "type": "boolean"
+        },
+        "applicable_procedure": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "do_not_copy": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "verify_in_current_env": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "use_memory",
+        "applicable_procedure",
+        "do_not_copy",
+        "verify_in_current_env"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "benchmarks": {
+    "alfworld": {
+      "official_grader": "TextWorld state.won (json_2.1.3_tw-pddl.zip valid_unseen)",
+      "memory_source": "Unmodified BenchTrace evaluation/final_dataset/alfworld/all.json trajectories (SHA-256 verified)"
+    },
+    "swebench_pro_v2": {
+      "official_grader": "Official SWE-Bench Pro V2 Docker verifier (/tests/test.sh -> reward.txt)",
+      "memory_source": "Unmodified chronologically earlier official-pass episode.json bytes (SHA-256 verified)"
+    }
+  }
+}
