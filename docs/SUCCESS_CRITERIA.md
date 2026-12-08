@@ -1,6 +1,6 @@
 # AgentProof Success Criteria (S13)
 
-시즌 프레임: **16주** / 실활동: **14주**(활동 12주 + 방학 2주) / W16: 릴리스 후 회고·비동기 정리
+시즌: **12주**(W01 10/06 ~ W12 12/29) + 방학 1주 / 보고서 공개: 01/05 (개인 보고서 + 요약 보고서)
 
 ## 개인 (Runner)
 - Research Question 1개 확정 (W4 Proposal Day)

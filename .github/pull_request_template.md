@@ -1,7 +1,7 @@
 ## 실험과 단계
 
 - 실험 ID / 제목:
-- 단계: pilot / results / reproduction / 운영 문서
+- 단계: pilot / results / reproduction / report / 운영 문서
 - Experiment Card 경로:
 - 관련 이슈·원본 실험 PR (있다면):
 
