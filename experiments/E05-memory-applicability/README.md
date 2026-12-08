@@ -1,6 +1,8 @@
-# E05 — Memory Applicability Judgment (과거 실패 경험 적용 가능성 판단과 상충 관계 분석)
+# E05 — Memory Applicability Judgment & 선택적 기억 압축 (`Gated Memory Compression`)
 
-LLM 에이전트가 과거 실패 경험(Memory)을 참고하여 현재 실행 궤적(Trajectory)의 실패 원인을 진단할 때, 검색된 Memory가 현재 상황에 적절한지 스스로 구별하고 이를 최종 진단에 일관되게 반영할 수 있는지 검증합니다. 연구 배경, 4단계 파일럿 실험 진행 과정, 관찰된 수용-거부 상충 관계(Acceptance–Rejection Trade-off) 및 후속 본실험 설계는 [`CARD.md`](CARD.md)에 정리되어 있습니다.
+> **W8/W9 교차 재현 빠른 시작:** W8 확장 본실험(**선택적 기억 압축**, ALFWorld + SWE-Bench Pro V2)의 전체 결과표와 분석은 [`CARD.md` 8절](CARD.md#8-w8-확장-본실험--선택적-기억-압축-gated-memory-compression-ablation--반복-신뢰성--비용-분석)에 있으며, 처음 실행하는 분을 위한 3단계 재현 명령은 아래 [W9 교차 재현 가이드](#w9-교차-재현-가이드-처음-실행하는-분도-바로-따라할-수-있는-3단계)에 정리되어 있습니다.
+
+LLM 에이전트가 과거 경험(Memory)을 참고할 때, 현재 상황에 적절한 것은 활용하고 불필요한 것은 걸러낼 수 있는지 검증합니다. 1~7절은 오프라인 실패 진단 파일럿(BenchTrace), 8절은 온라인 실행 본실험(**선택적 기억 압축**, ALFWorld · SWE-Bench Pro V2)을 다룹니다.
 
 ## 요구 사항
 
@@ -54,10 +56,13 @@ python3 experiments/E05-memory-applicability/src/w8_gated_memory/reproduce.py \
 ```
 
 - 과거 기억 없는 `Ablation (precheck)`과 과거 기억을 대조한 `Intervention (v2)`의 실제 LLM 출력을 나란히 출력합니다.
+- **기대 결과 (재현 확인 기준):**
+  - `Intervention (v2)`에서 `"use_memory": true`가 나오고, 과거 기록의 옛 물체·장소(`apple 1`, `diningtable 1`, `lettuce 2`)는 `"do_not_copy"`로 걸러지며, 냉각 절차만 `"applicable_procedure"`로 압축되면 정상입니다.
 
-#### 3단계: 공식 ALFWorld 게임 끝까지 3자 대결 재현 (`pip install alfworld` · VM 불필요 · 약 `$0.005`/문제)
-Linux / macOS / WSL / Docker 환경에서 `alfworld` 패키지 1줄만 설치하면, 별도 QEMU VM 없이 공식 TextWorld 게임을 직접 실행해 **`baseline` vs `ablation(precheck)` vs `intervention(v2)`** 3자 비교와 `harness/summarize.py` 표준 로그 생성까지 한 번에 재현할 수 있습니다.
+#### 3단계: 공식 ALFWorld 게임 끝까지 3자 대결 재현 (VM 불필요 · 약 `$0.005`/문제)
+별도 QEMU VM 없이 공식 TextWorld 게임을 직접 실행해 **`baseline` vs `ablation(precheck)` vs `intervention(v2)`** 3자 비교를 돌리고, `harness/summarize.py` 표준 로그(`manifest.json`, `trials.jsonl`)와 3자 비교 요약(`repro_3way_summary.json`)을 자동 저장합니다.
 
+- **Linux / macOS / WSL2(Ubuntu) 사용자:**
 ```sh
 pip install alfworld
 export OPENROUTER_API_KEY="<your-openrouter-key>"
@@ -69,6 +74,16 @@ python3 experiments/E05-memory-applicability/src/w8_gated_memory/reproduce.py \
 python3 harness/summarize.py experiments/E05-memory-applicability/results/repro/w9-repro-001
 ```
 
+- **Windows 사용자 (Docker 1줄 실행 — `alfworld`는 Linux용 C 확장이 필요해 PowerShell 직접 `pip install` 대신 Docker/WSL2 권장):**
+```powershell
+$env:OPENROUTER_API_KEY="<your-openrouter-key>"
+docker run --rm -e OPENROUTER_API_KEY -v "${PWD}:/work" -w /work python:3.11-slim bash -c `
+  "apt-get update -qq && apt-get install -y -qq build-essential && pip install -q alfworld && python3 experiments/E05-memory-applicability/src/w8_gated_memory/reproduce.py --mode full --case cooling_holdout --repeats 1 --run-id w9-repro-001 && python3 harness/summarize.py experiments/E05-memory-applicability/results/repro/w9-repro-001"
+```
+
+- **기대 결과 (재현 확인 기준):**
+  - `cooling_holdout` (12행동 한도) 기준 `baseline: FAIL (12)` · `ablation: FAIL (12)` · `intervention: PASS (약 8~10행동, use_mem=True)`가 나오면 재현 성공입니다. (`temperature=0`이어도 API 추론 변동성이 있으므로 `--repeats 2` 또는 `--case all`로 확인하시면 더 안정적입니다.)
+  - 3자 비교 전체 결과는 `results/repro/<run-id>/repro_3way_summary.json`에 함께 저장됩니다. (`harness/summarize.py`는 표준 2조건 `baseline` vs `intervention`을 검증합니다.)
 - *(참고: SWE-Bench Pro V2 전체 재현은 Docker 이미지가 필요하며, 모든 공식 과제 ID·Docker 이미지 태그·원본 기억 SHA-256은 [`data/w8_tasks_manifest.json`](data/w8_tasks_manifest.json)에 고정되어 있습니다.)*
 
 ## 폴더 구성

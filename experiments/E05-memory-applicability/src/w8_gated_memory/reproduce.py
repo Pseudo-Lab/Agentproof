@@ -227,6 +227,7 @@ def run_full_mode(api_key: str, cases: list[str], repeats: int, model: str, run_
 
     rows = []
     summary_lines = []
+    summary_records = []
     for case in cases:
         spec, game_path = load_sample(case)
         limit = DEFAULT_LIMITS[case]
@@ -256,6 +257,19 @@ def run_full_mode(api_key: str, cases: list[str], repeats: int, model: str, run_
             i["ct"] += int(fu.get("completion_tokens", 0) or 0)
             i["cost"] += float(fu.get("cost", 0.0) or 0.0)
 
+            summary_records.append({
+                "case": case,
+                "repeat": rep,
+                "action_limit": limit,
+                "baseline": {"won": b["won"], "steps": b["steps"], "cost_usd": round(b["cost"], 8)},
+                "ablation_precheck": {"won": p["won"], "steps": p["steps"], "cost_usd": round(p["cost"], 8)},
+                "intervention_v2": {
+                    "won": i["won"],
+                    "steps": i["steps"],
+                    "cost_usd": round(i["cost"], 8),
+                    "use_memory": flt["filter_output"]["use_memory"],
+                },
+            })
             summary_lines.append(
                 f"  {case:22s} r{rep} | baseline={'PASS' if b['won'] else 'FAIL'} ({b['steps']:2d}, ${b['cost']:.5f}) "
                 f"| ablation={'PASS' if p['won'] else 'FAIL'} ({p['steps']:2d}, ${p['cost']:.5f}) "
@@ -290,6 +304,10 @@ def run_full_mode(api_key: str, cases: list[str], repeats: int, model: str, run_
         "repeats_per_condition": {"baseline": repeats, "intervention": repeats},
     }
     (outdir / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (outdir / "repro_3way_summary.json").write_text(
+        json.dumps({"run_id": run_id, "model": model, "records": summary_records}, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
     with (outdir / "trials.jsonl").open("w", encoding="utf-8") as fh:
         for row in rows:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
