@@ -25,6 +25,7 @@ E00 모의 예시는 연구 결과에 포함하지 않습니다.
 | E03 · 공통 벤치마크 환경 | DonghoonPark12 | `report/e03-common-benchmark-env.md` |
 | E04 · 저비용 모델 Plan 품질과 비용 | daclouds | `report/e04-plan-quality-cost.md` |
 | E05 · 메모리 적용 가능성 판단 | hyungsseop | `report/e05-memory-applicability.md` |
+| E06 · 도구 오류 피드백과 에이전트 복구 | GEONWOOHONG | `report/e06-tool-feedback-recovery.md` |
 
 ## 4. 연구 간 종합
 
