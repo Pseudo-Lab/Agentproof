@@ -1,0 +1,22 @@
+# Observation rule of the Gemma 4 Developer Agent competition harness (swegemma 0.2.11),
+# replacing mini's (whole below 10,000 characters, else first and last 5,000 with a warning).
+# - tools/execution.py run_command: output[:max_stdout_chars], the rest dropped with no marker.
+# - budget.py HarnessLimits.max_stdout_chars = 5000; submissions cannot change it.
+# - harness/agent_runner.py build_agent_prompt states "Command output limit: 5000 characters";
+#   aci-common.yaml adds that line when ACI_OUTPUT_CHARS is set.
+# swegemma cuts stdout and stderr separately; mini returns them as one stream, cut here as one.
+# The G/U'/L wrappers read ACI_OUTPUT_CHARS so their views fit what is shown.
+# Add after the condition config.
+environment:
+  env:
+    ACI_OUTPUT_CHARS: '5000'
+model:
+  observation_template: |
+    {% if output.exception_info -%}
+    <exception>{{output.exception_info}}</exception>
+    {% endif -%}
+    <returncode>{{output.returncode}}</returncode>
+    {% set limit = env.ACI_OUTPUT_CHARS | int -%}
+    <output>
+    {{ output.output[:limit] -}}
+    </output>
