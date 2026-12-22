@@ -6,7 +6,7 @@
 | 원본 | [PR #14](https://github.com/Pseudo-Lab/Agentproof/pull/14) · [QAT 재현 패키지](https://github.com/Pseudo-Lab/Agentproof/tree/1296c33d57979fedc086b67aa5dbbc89a2da5dbe/experiments/E03-aci-sue/reproduction) · `1296c33d57979fedc086b67aa5dbbc89a2da5dbe` |
 | 재현 코드 | `c0dd70b3664ed193a3b900db3bb92b28be78d7c1` |
 | 실행일 | 2026-12-22 |
-| 결론 | **일부 재현** · 입력 준비와 도구 동작 확인. 모델의 문제 해결률은 측정하지 못했다. |
+| 결론 | **일부 재현** · 입력 준비, 도구 동작과 공식 채점 경로 확인. 모델의 문제 해결률은 측정하지 못했다. |
 
 ## 요약
 
@@ -18,7 +18,7 @@
 
 - 전체 입력 준비와 README의 Docker 설치 점검, 테스트 네 파일을 실행했다.
 - 도구 동작 점검은 원본 `smoke.json`이 지정하고 고정 100개에도 포함된 `pytest-dev__pytest-5262` 한 문제로 제한했다. 이슈의 정답 패치를 사용하지 않았다.
-- 공식 모델 추론과 SWE-bench 채점을 수행하지 않았다. **조건별 5회는 도구 점검 횟수**다. 모델 실험의 최소 반복 요건은 미충족이다. 모델 시도에 해당하는 `trials.jsonl`과 `summary.json`은 생성하지 않았다.
+- SWE-bench 공식 채점은 대조 패치에만 수행했다. 모델이 생성한 패치에 대한 채점은 미실시다. **조건별 5회는 도구 점검 횟수**다. 모델 실험의 최소 반복 요건은 미충족이다. 모델 시도에 해당하는 `trials.jsonl`과 `summary.json`은 생성하지 않았다.
 
 ## 2. 방법
 
@@ -97,6 +97,31 @@ GPU 사용과 모델 요청은 0회로 API 비용은 $0이다. CPU에서 실행�
 | SSS G+E | 5/5 | 5/5 | 5/5 |
 
 일치 행은 두 조건 모두 60행이었다. SSS는 48행의 함수 정의와 주변 코드도 반환했다. [원시 출력](tool_checks.jsonl)에서 동일한 패치 해시와 다른 응답을 확인할 수 있다.
+
+### 3.3 공식 채점기 대조 실험
+
+고정 100문제와 로컬 공식 이미지의 교집합에서 smoke 문제가 속한 pytest 3개 전부와 ID 순으로 앞선 Django 2개를 골랐다. 각 문제에 ① 문제와 무관한 파일 하나를 추가하는 패치와 ② 데이터셋의 정답 패치를 적용했다. 원본 `runner.grade`와 고정 SWE-bench 커밋을 사용했고, 동시 작업 수 2개와 문제당 600초의 **채점** 한도를 지정했다. 열 패치 모두 정상 적용됐으며 실행 오류와 미완료는 없었다.
+
+| 대조 입력 | 해결 판정 | FAIL_TO_PASS 테스트 통과 |
+| --- | ---: | ---: |
+| 무관한 파일 추가 | 0/5 | 0/10 |
+| 정답 패치 | 5/5 | 10/10 |
+
+[과제별 검사 결과](grading_checks.json)는 채점 경로가 두 대조 입력을 구분했음을 보여준다. 에이전트의 해결률로 해석할 수 없다. 정답과 채점용 테스트는 채점 폴더에만 두고 재현 제출물에서 제외했다. 위와 같은 원본 작업 폴더에서 다음 명령으로 확인한다.
+
+```bash
+.venv/bin/python "$CHECKS/check_grader.py" results/grader-controls
+python3 "$CHECKS/verify_grades.py" results/grader-controls > results/observed-controls.json
+diff -u "$CHECKS/grading_checks.json" results/observed-controls.json
+```
+
+### 3.4 모델 실행 준비
+
+[준비 스크립트](prepare_pairs.py)로 원본 smoke 문제 한 개의 Base와 SSS 설정을 각 5개씩 생성하고 대조했다. 원본 시드 42·43·44와 추가 시드 45·46을 사용하며 쌍마다 조건 순서를 교대한다. 모델 ID, 시드, 추론 시간 한도 600초, 과제 ID 및 아직 추론 결과가 없음을 검사했다. 시드 추가와 작업자 1명으로의 축소는 원본 본실험과 다른 점이다. 아래 명령은 실행 계획만 생성한다.
+
+```bash
+.venv/bin/python "$CHECKS/prepare_pairs.py"
+```
 
 ## 4. 논의
 
