@@ -4,7 +4,7 @@
 | --- | --- |
 | 원 실험자 / 재현자 | muuty / hseo1o2 |
 | 원본 | [PR #14](https://github.com/Pseudo-Lab/Agentproof/pull/14) · [QAT 재현 패키지](https://github.com/Pseudo-Lab/Agentproof/tree/1296c33d57979fedc086b67aa5dbbc89a2da5dbe/experiments/E03-aci-sue/reproduction) · `1296c33d57979fedc086b67aa5dbbc89a2da5dbe` |
-| 재현 코드 | `c0dd70b3664ed193a3b900db3bb92b28be78d7c1` |
+| 재현 코드 | `72a24178de058e6dc8f47930c700645fa7685b53` |
 | 실행일 | 2026-12-22 |
 | 결론 | **일부 재현** · 입력 준비, 도구 동작과 공식 채점 경로 확인. 모델의 문제 해결률은 측정하지 못했다. |
 
@@ -74,7 +74,7 @@ python3 "$CHECKS/verify.py" .local-runtime/recheck.jsonl
 
 ### 2.4 비용과 계산 자원
 
-GPU 사용과 모델 요청은 0회로 API 비용은 $0이다. CPU에서 실행한 본 점검 열 건은 컨테이너 생성부터 정리까지 합계 87.888초였다. Base 16.540초, SSS 71.348초로 컨테이너별 의존성 설치와 에뮬레이션이 포함된다. 모델 지연시간이나 효율을 비교할 수 없다.
+도구·채점 대조 실험은 유료 모델 API를 호출하지 않았다. Colab 환경 점검 전후의 계정 표시 잔액은 99.99단위와 99.83단위였다. 차이는 0.16단위이며 개별 시도별 청구액은 확인하지 않았다. 종료 시 활성 세션은 0개였다. CPU에서 실행한 본 점검 열 건은 컨테이너 생성부터 정리까지 합계 87.888초였다. Base 16.540초, SSS 71.348초로 컨테이너별 의존성 설치와 에뮬레이션이 포함된다. 모델 지연시간이나 효율을 비교할 수 없다.
 
 ## 3. 결과
 
@@ -117,11 +117,48 @@ diff -u "$CHECKS/grading_checks.json" results/observed-controls.json
 
 ### 3.4 모델 실행 준비
 
-[준비 스크립트](prepare_pairs.py)로 원본 smoke 문제 한 개의 Base와 SSS 설정을 각 5개씩 생성하고 대조했다. 원본 시드 42·43·44와 추가 시드 45·46을 사용하며 쌍마다 조건 순서를 교대한다. 모델 ID, 시드, 추론 시간 한도 600초, 과제 ID 및 아직 추론 결과가 없음을 검사했다. 시드 추가와 작업자 1명으로의 축소는 원본 본실험과 다른 점이다. 아래 명령은 실행 계획만 생성한다.
+[준비 스크립트](prepare_pairs.py)로 원본 smoke 문제 한 개의 Base와 SSS 설정을 각 5개씩 생성하고 대조했다. 원본 시드 42·43·44와 추가 시드 45·46을 사용하며 쌍마다 조건 순서를 교대한다. 모델 ID, 시드, 추론 시간 한도 600초, 과제 ID 및 아직 추론 결과가 없음을 검사했다. 시드 추가와 작업자 1명으로의 축소는 원본 본실험과 다른 점이다. 아래 명령은 실행 계획을 생성하고 각 조건의 Docker 환경을 검사한다. 모델을 호출하지 않는다.
 
 ```bash
 .venv/bin/python "$CHECKS/prepare_pairs.py"
+.venv/bin/python "$CHECKS/check_pairs.py"
+diff -u "$CHECKS/pair_checks.json" .local-runtime/pair-checks.json
 ```
+
+[실행 전 대조 결과](pair_checks.json)에서 10건 모두 원본 100문제 중 동일한 공개 입력과 일치했다. 각 설정에서 새 Docker 컨테이너를 시작해 시작 커밋과 작업 트리가 깨끗한지 확인했다. SSS에서는 편집 훅 파일과 도구용 Python 실행 권한도 검사했다. 10건 모두 통과했다. 이는 채점이나 모델 반복 횟수에 포함하지 않았다.
+
+설정 비교는 준비된 `agent.yaml` 전체에서 실행별 감사 로그 경로와 컨테이너 라벨을 제외했다. 읽기 전용 마운트는 호스트 경로가 다르므로 컨테이너 안의 목적지와 읽기 전용 여부를 대조했다. 중첩이나 중복이 없는 목적지만 정렬했다. 시드 42~44는 같은 시드의 원본과 대조했고 45·46은 원본 44에서 시드만 변경한 설정과 대조했다.
+
+### 3.5 Colab 추론 환경
+
+원본 서버 설정과 `environments/serve`의 프로젝트 파일, 잠금 파일을 고정 커밋에서 받아 [SHA-256](inputs.json)을 대조했다. A100을 요청했으나 Colab이 T4를 배정했다. G4는 최초 대기를 중단한 후 다른 세션 없이 다시 요청했다. 15분이 지나도 배정되지 않아 대기를 종료했다. T4에서 Python 3.12.11로 `uv sync --locked`가 완료됐다. 원본 잠금 파일은 vLLM 0.32.0을 지정한다.
+
+L4도 별도로 요청했으나 Colab이 T4를 배정했다. `nvidia-smi`에서 Tesla T4 15,360 MiB와 드라이버 580.82.07을 확인했다. 시스템 RAM은 12.67 GiB였다. L4용 옵션은 실행되지 않았다. T4에서 진행한 세 번의 기동 시험은 예비 실험으로 분류했다. 원본 서버 설정에 GPU 기종은 명시되지 않았다.
+
+T4에서는 원본 가중치의 모델 ID와 revision, 문맥 길이 32,768, 도구 호출·추론 파서를 설정에 그대로 두었다. 아래 공통 옵션으로 FP16 연산, 텍스트 전용 처리와 CPU 오프로딩을 지정했다. 이 변경은 수치 결과와 토큰 처리 속도에 영향을 줄 수 있다. 같은 600초 안에 시도할 수 있는 도구 호출 횟수도 달라질 수 있다.
+
+GPU 런타임의 임시 폴더에 `uv.lock`, `pyproject.toml`, `serve-gemma31b-qat.yaml`을 내려받고 해시를 확인한 후 아래와 같은 명령을 사용한다. 예시는 두 번째 시도의 설정이다. Colab에서는 Python에서 임시 인증값을 만들어 서버 자식 프로세스에만 전달하고, 서버가 종료되거나 준비될 때까지 상태를 확인했다. 아래 명령은 로컬 루프백에만 바인딩하며 외부 터널을 열지 않는다.
+
+```bash
+uv sync --locked --managed-python --python 3.12.11
+.venv/bin/python -c 'import torch, vllm; print(vllm.__version__, torch.__version__, torch.version.cuda, torch.cuda.get_device_name(), torch.zeros(1, device="cuda").item())'
+OFFLOAD_GIB=6.5
+VLLM_API_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')" \
+  .venv/bin/vllm serve google/gemma-4-31B-it-qat-w4a16-ct \
+  --config serve-gemma31b-qat.yaml --port 8000 --cpu-offload-gb "$OFFLOAD_GIB" \
+  --enforce-eager --max-num-seqs 1 --gpu-memory-utilization 0.95 \
+  --dtype half --language-model-only --max-num-batched-tokens 512
+```
+
+Python에서 실제 CUDA 텐서를 생성해 0을 읽었다. [기동 로그 발췌](checks.txt)에 vLLM 0.32.0, torch 2.13.0+cu130과 메모리 진단을 남겼다.
+
+| CPU 오프로딩 한도 (`--cpu-offload-gb`) | 관측 | 판정 |
+| --- | --- | --- |
+| 8 GiB | 가중치 초기화 도중 엔진 종료. 종료 후 호스트의 누적 `oom_kill`은 3, 시작 전 수치는 미측정 | 원인 미확정 |
+| 6.5 GiB | GPU 여유 2.37 GiB에서 2.62 GiB 할당 실패. 호스트 `oom_kill`은 3으로 유지 | CUDA 메모리 부족 |
+| 7.25 GiB | 엔진 초기화 실패. 같은 구간의 호스트 `oom_kill`이 3에서 6으로 증가 | 호스트 메모리 부족에 따른 프로세스 종료 관측 |
+
+`oom_kill`은 시스템 전체의 누적 값이다. 증가량만으로 개별 프로세스의 신원은 확인할 수 없다. 이 세 번의 기동 실패로 T4의 모든 구성이 불가능하다고 일반화할 수 없다. 서버가 준비되기 전에 종료됐으므로 600초 추론 한도 초과나 오답으로 집계하지 않았다. 추론용 터널은 개설하지 않았고, 문제나 모델 응답을 전송하지 않았다.
 
 ## 4. 논의
 
