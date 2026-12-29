@@ -39,7 +39,7 @@ python3 harness/summarize.py experiments/E00-offline-example/results/pilot/examp
 | 모집 | 2026년 9월 18일 ~ 9월 28일 |
 | 선정 발표 | 2026년 10월 1일 |
 | 활동 | 2026년 10월 4일 ~ 2027년 1월 9일 (Grand Gathering) |
-| 기간 | 시즌 프레임 16주 / 실활동 14주 (활동 12주 + 방학 2주) |
+| 기간 | 12주 (10/06 ~ 12/29) + 방학 1주, 보고서 공개 01/05 (12/08 일정 조정) |
 | 정원 | Builder 1 + Runner 최대 8 |
 | 모임 | 매주 화요일 21:00–22:00 KST, Discord |
 | 부담 | 모임 1시간 + 주간 외부 3–5시간 |
@@ -138,28 +138,26 @@ AgentProof에서는 이런 질문을 직접 실험합니다.
 
 ## 🗺️ Schedule frame
 
-- **시즌 프레임:** 16주 (사이트 헤더 기준)
-- **실활동:** 14주 = 활동 12주 + 연말 방학 2주
-- **W16:** 최종 릴리스 후 회고 · 비동기 정리
+- **시즌:** 12주 (W01 10/06 ~ W12 12/29), 매주 화요일 모임. W09는 휴회, 12/22는 방학입니다.
+- **보고서:** 러너는 W12까지 개인 보고서를 내고, 운영진이 01/05에 개인 보고서와 요약 보고서를 공개합니다. [작성 안내](report/README.md)
 
-| Week | Date | Focus |
+| Week | Date (화) | Focus |
 | --- | --- | --- |
-| W01 | 10/07 | **OT & Shared Environment** — 공용 실험 환경 세팅 |
-| W02 | 10/14 | **Baseline & Common Intervention** — 공통 task로 실험 사이클 연습 |
-| W03 | 10/21 | **Research Question & Experiment Design** |
-| W04 | 10/28 | **Research Proposal Day** — 전원 설계 확정 |
-| W05 | 11/04 | **Implementation & First Experiment** |
-| W06 | 11/11 | **Analysis & Peer Debugging** |
-| W07 | 11/18 | **First Results Day A** |
-| W08 | 11/25 | **First Results Day B** + Experiment Board 반영 |
-| W09 | 12/02 | **Ablation & Efficiency** |
-| W10 | 12/09 | **Reliability & Repeated Runs** |
-| W11 | 12/16 | **Validation Day A** |
-| — | 12/23 | **방학** |
-| — | 12/30 | **방학** |
-| W12 | 01/06 | **Validation Day B & Cross-Reproduction** |
+| W01 | 10/06 | **OT & Shared Environment** — 공용 실험 환경 세팅 |
+| W02 | 10/13 | **Baseline & Common Intervention** — 공통 task로 실험 사이클 연습 |
+| W03 | 10/20 | **Research Question & Experiment Design** |
+| W04 | 10/27 | **Research Proposal Day** — 전원 설계 확정 |
+| W05 | 11/03 | **Implementation & First Experiment** |
+| W06 | 11/10 | **First Results Day A** — 코딩·터미널 하네스 |
+| W07 | 11/17 | **First Results Day B** — 소형 모델 · 장기 메모리 |
+| W08 | 11/24 | **Ablation & Efficiency** + Experiment Board 반영 |
+| W09 | 12/01 | **휴회** — 실험·ablation·블로그 마감 |
+| W10 | 12/08 | **Cross-Reproduction 시작** — 배정, 개인 보고서 작성 시작 |
+| W11 | 12/15 | **Cross-Reproduction 중간 점검** · 개인 보고서 작성 |
+| — | 12/22 | **방학** — 교차 재현 마감 |
+| W12 | 12/29 | **개인 보고서 마감** · 시즌 종료 |
+| — | 01/05 | 운영진이 보고서 공개 (모임 없음) |
 | 🎉 | 01/09 | **Grand Gathering & OSS v1.0** |
-| W16 | 시즌 프레임 | 회고 · 문서 정리 · 비동기 팔로업 |
 
 ## 🙋 Who Can Join?
 
@@ -187,7 +185,7 @@ Agent 개발이나 연구 경험은 필수가 아닙니다. Python과 GitHub를 
 - **Meeting:** Every Tuesday, 21:00–22:00 KST
 - **Format:** Pseudo Lab Discord
 - **Team Size:** Builder 1 + Runners up to 8
-- **Duration:** 시즌 16주 프레임 / 실활동 14주(12+방학2)
+- **Duration:** 12주 (10/06 ~ 12/29) + 방학 1주, 보고서 공개 01/05
 
 모집·선정 일정은 [프로젝트 페이지](https://pseudo-lab.com/projects/a6584971-2f7c-47a5-b9c4-42ae174bf8db) 공지를 따릅니다.
 
@@ -195,11 +193,11 @@ Agent 개발이나 연구 경험은 필수가 아닙니다. Python과 GitHub를 
 
 ```
 docs/           # 제출 안내, 실험 규칙, 성공 기준
-templates/experiment/  # 복사용 카드·설정·오프라인 실행 예시
+templates/      # 복사용 실험 패키지·개인 보고서·교차 재현 REPORT 템플릿
 experiments/    # 연구 질문별 실험 패키지 (E00은 mock 예시)
 reproductions/  # 다른 참여자의 교차 재현
 harness/        # 공통 결과 규격·로그 검증·요약
-report/         # 통합 기술보고서 작성 틀
+report/         # 개인 보고서와 요약 보고서 (작성 안내: report/README.md)
 board/          # 검토한 연구 결과 비교표 안내
 ```
 

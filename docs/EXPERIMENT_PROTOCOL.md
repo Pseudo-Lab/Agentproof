@@ -48,5 +48,11 @@ commit이 dirty라면 그 commit만으로는 코드가 재현되지 않습니다
 
 ## 최종 산출물
 
-개별 실험 패키지와 교차 재현이 근거입니다. `report/main.md`에 공통 방법론·개별 연구·종합·한계를 연결하고,
-`board/results.csv`에는 검토한 요약에서 비교표를 생성합니다. 실행 전 계획을 관측 결과로 적지 마세요.
+개별 실험 패키지와 교차 재현이 근거입니다. 보고서는 두 단계로 냅니다.
+
+- **개인 보고서:** 러너가 1저자로 `report/<실험 폴더 이름 소문자>.md`에 씁니다. 자기 실험의 교차 재현 결과를 포함합니다.
+  템플릿은 [`templates/report/INDIVIDUAL_REPORT.md`](../templates/report/INDIVIDUAL_REPORT.md)입니다.
+- **요약 보고서:** 운영진이 [`report/main.md`](../report/main.md)에 공통 방법·연구 간 종합·교차 재현 종합·한계를 씁니다.
+
+작성 규칙은 [`report/README.md`](../report/README.md)를 따릅니다. `board/results.csv`에는 검토한 요약에서 비교표를 생성합니다.
+실행 전 계획을 관측 결과로 적지 마세요.
