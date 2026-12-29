@@ -1,0 +1,107 @@
+{
+  "experiment_id": "E05-memory-applicability",
+  "run_id": "e05-w10-ablation_precheck-r5",
+  "execution_mode": "real",
+  "task_ids": [
+    "acquisition_heating"
+  ],
+  "repeats_per_condition": {
+    "baseline": 5,
+    "intervention": 5
+  },
+  "model": "google/gemma-4-31b-it",
+  "provider": "parasail/fp8",
+  "temperature": 0,
+  "source_commit": "130ff6caec82548687d06a3f366207ee095458f5",
+  "execution_order": [
+    "baseline",
+    "ablation_precheck",
+    "intervention_v2"
+  ],
+  "baseline_arm": "ablation_precheck",
+  "action_limits": {
+    "acquisition_heating": 16
+  },
+  "budget_usd_all_jobs": 10,
+  "cost_basis": "OpenRouter usage.cost per response (USD), including pre-task calls",
+  "hashes": [
+    "7d35b6b22c77ed472c09d005a10f5d47ab14afb3fe58996ec025083bf4aff8f7  configs/w8_gated_memory.json",
+    "c35ae8808b841031fa23a64200ceeaa18be367ebc9190c623a9cdc61e5b87bea  data/w8_tasks_manifest.json",
+    "225ed28bd864c56ec9d71f61e27f8c05a77b12ccb352bb2e759802e27507974c  src/w8_gated_memory/analyze_w8.py",
+    "39a35317a02fd317baf0c3ed99ed3cb0c2e6f7b0970085fe13a8ef717ee0f380  src/w8_gated_memory/contrastive_filter.py",
+    "ad9e37e528fd3e430543ad7ab0bb3a2d5985864598f872257cc0272a7b3297d4  src/w8_gated_memory/reproduce.py",
+    "3b1139a83dd4f7abed5c0fec3dace45c7e5e6194767a2f5c19f0016d55a3b8d9  ../../harness/summarize.py",
+    "e2c47ec525525c4354befc12dea532fdcb419e8dead3ec7155ffc2a0277536ef  data/w8_repro_samples/retrieval_acquisition_cleaning.json",
+    "1c774dcf5623079489d3a80ccb4d260cafeb684425413ba4ff875fa32552b00e  data/w8_repro_samples/retrieval_acquisition_cleaning.tw-pddl",
+    "1492337ee13814cbdc1edc631cff6a5623e2263866236ca4a21454ea03867962  data/w8_repro_samples/retrieval_acquisition_heating.json",
+    "4bed09da3ca5a6f8ecf56c02734477652453826a703768e0681346db568bf429  data/w8_repro_samples/retrieval_acquisition_heating.tw-pddl",
+    "0771c6f2c96e04fe604b7d9e65c90a75fcfa8d2d4d683c8c87a1ca82123b4430  data/w8_repro_samples/retrieval_cooling_holdout.json",
+    "02d540d2357da71f8a6850ed3298d0dd408b72f037bfd8313fc398858ebc4159  data/w8_repro_samples/retrieval_cooling_holdout.tw-pddl",
+    "5f25fa12950d7ec5935faa7b56a66cbd6c764755dbbbd98b8cc91945d036982f  data/w8_repro_samples/retrieval_two_objects.json",
+    "f6fedb42796fd63deb8c1e205dd04a23c5c728d09d00b7f595a877de0a6a9f23  data/w8_repro_samples/retrieval_two_objects.tw-pddl"
+  ],
+  "config": {
+    "method_name_ko": "선택적 기억 압축",
+    "method_name_en": "Gated Memory Compression",
+    "model": "google/gemma-4-31b-it",
+    "provider": "parasail/fp8 (via OpenRouter)",
+    "temperature": 0.0,
+    "reasoning_enabled": false,
+    "execution_order": "alternating by repeat parity (odd: baseline->intervention, even: intervention->baseline)",
+    "prompts": {
+      "v2_intervention": "You are a memory filter for an autonomous agent. You are given a CURRENT TASK and an UNMODIFIED RAW PAST RECORD from a different task.\nYour job is to extract genuinely useful procedural knowledge for the current task while explicitly listing old details that must NOT be copied.\n\nReturn a single JSON object with:\n- \"use_memory\": boolean. Set true if the past record shares a reusable workflow, verification/debugging pattern, or environment/codebase structure that can help the current task — even if the specific target object, requirement, or edge case differs. Set false ONLY if the past record is completely unrelated with no transferable procedure.\n- \"applicable_procedure\": array of 0 to 4 concrete, actionable steps or checks from the past record that transfer to the current task (abstracted from old names/values, but preserving useful structural patterns). Empty if use_memory is false.\n- \"do_not_copy\": array of 0 to 4 specific details from the past record (old target objects, old locations, old identifiers, old edge-case rules) that do NOT apply to the current task and must NOT be copied.\n- \"verify_in_current_env\": array of 0 to 3 concrete checks the agent should perform in the current environment before committing to key actions or edits.\n\nKeep every item concise (one sentence max). Never invent facts not present in the current task or past record.",
+      "v1_ablation_conservative_gate": "You are a memory filter for an autonomous agent. You are given a CURRENT TASK and an UNMODIFIED RAW PAST RECORD from a different task.\nYour job is to separate what is genuinely useful for the current task from what must be ignored to prevent negative transfer.\n\nReturn a single JSON object with:\n- \"use_memory\": boolean. Set true ONLY if the past record contains a reusable procedure or pitfall that applies to the current task. Set false if the past record is unrelated or would likely mislead the agent.\n- \"applicable_procedure\": array of 0 to 4 short, concrete procedural lessons from the past record that transfer to the current task (abstracted from old names, locations, or files). Empty if use_memory is false.\n- \"do_not_copy\": array of 0 to 4 specific details from the past record (such as old target objects, old locations, old file paths, old identifiers, or old requirements) that do NOT apply to the current task and must NOT be copied.\n- \"verify_in_current_env\": array of 0 to 3 concrete checks the agent should perform in the current environment before committing to key actions or edits.\n\nKeep every item concise (one sentence max). Never invent facts not present in the current task or past record.",
+      "precheck_ablation_no_memory": "You are a pre-task planner for an autonomous agent. You are given a CURRENT TASK.\nBefore acting, produce a concise, structured note to guide execution.\n\nReturn a single JSON object with:\n- \"applicable_procedure\": array of 1 to 4 concrete, actionable steps or checks to solve the current task.\n- \"verify_in_current_env\": array of 1 to 3 concrete checks the agent should perform in the current environment before committing to key actions.\n\nKeep every item concise (one sentence max). Never invent facts not present in the current task."
+    },
+    "output_schema": {
+      "name": "contrastive_memory_filter",
+      "strict": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "use_memory": {
+            "type": "boolean"
+          },
+          "applicable_procedure": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "do_not_copy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "verify_in_current_env": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "use_memory",
+          "applicable_procedure",
+          "do_not_copy",
+          "verify_in_current_env"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "benchmarks": {
+      "alfworld": {
+        "official_grader": "TextWorld state.won (json_2.1.3_tw-pddl.zip valid_unseen)",
+        "memory_source": "Unmodified BenchTrace evaluation/final_dataset/alfworld/all.json trajectories (SHA-256 verified)"
+      },
+      "swebench_pro_v2": {
+        "official_grader": "Official SWE-Bench Pro V2 Docker verifier (/tests/test.sh -> reward.txt)",
+        "memory_source": "Unmodified chronologically earlier official-pass episode.json bytes (SHA-256 verified)"
+      }
+    }
+  },
+  "time_basis": "UTC of first and last successful response, including all three arms",
+  "first_response_utc": "2026-12-14T20:11:20.414665+00:00",
+  "last_response_utc": "2026-12-14T20:22:49.531279+00:00"
+}
