@@ -1,0 +1,359 @@
+agent:
+  system_template: |
+    You are a helpful assistant that can interact with a computer shell to solve programming tasks.
+    {% if env.ACI_TOOL_S == '1' and env.ACI_S_IMPLEMENTATION == 'sweagent' %}
+    Repository search commands are installed on PATH. Call them through the bash tool.
+    {% if env.ACI_TOOL_POLICY == 'tool_first' %}
+    For locating files or text in the repository, start with these search commands.
+    Use ordinary shell search when these commands cannot express the search.
+    {% endif %}
+    They are SWE-agent's search tools (studies/tool-variants/search), with SWE-agent's documentation:
+    - find_file <file_name> [<dir>]: finds all files with the given name or pattern in dir. If dir is not provided, searches in the current directory
+    - search_dir <search_term> [<dir>]: searches for search_term in all files in dir. If dir is not provided, searches in the current directory
+    - search_file <search_term> [<file>]: searches for search_term in file. If file is not provided, searches in the current open file
+    {% elif env.ACI_TOOL_S == '1' and env.ACI_S_IMPLEMENTATION == 'repograph' %}
+    Repository graph search command is installed on PATH. Call it through the bash tool.
+    {% if env.ACI_TOOL_POLICY == 'tool_first' %}
+    For locating Python functions or classes, start with this search command.
+    Use ordinary shell search when it returns None or cannot express the search.
+    {% endif %}
+    It is RepoGraph's search_repo action, with RepoGraph's documentation:
+    - search_repo <search_term>: searches in the current repository with a specific function or class, and returns the def and ref relations for the search term.
+    The code graph is built before you start from the original repository.
+    {% elif env.ACI_TOOL_S == '1' %}
+    Repository search commands are installed on PATH. Call them through the bash tool.
+    {% if env.ACI_TOOL_POLICY == 'tool_first' %}
+    For locating Python symbols or source snippets, start with these search commands.
+    Use ordinary shell search when the target is unsupported, excluded, or not found.
+    {% endif %}
+    They reuse AutoCodeRover's Python AST search backend. Arguments are positional strings;
+    quote arguments containing spaces and use -- before arguments starting with a hyphen.
+    Use COMMAND --help for the original API documentation.
+    - search_class CLASS_NAME: class signature and method/property signatures.
+    - search_class_in_file CLASS_NAME FILE_NAME: full class code in one file.
+    - search_method METHOD_NAME: method/function code across the repository.
+    - search_method_in_file METHOD_NAME FILE_NAME: method/function code in one file.
+    - search_method_in_class METHOD_NAME CLASS_NAME: method code within a class.
+    - search_code CODE_STR: source snippet search; returns enclosing method or nearby code.
+    - search_code_in_file CODE_STR FILE_NAME: source snippet search within a file.
+    - get_code_around_line FILE_NAME LINE_NO WINDOW_SIZE: code around a 1-based line.
+    Example: search_method_in_file 'get_response' 'django/core/handlers/base.py'
+    The index is prepared before you start and refreshed after edits. Search covers indexed
+    Python source; likely test files and unparseable files are excluded by upstream.
+    Result paths are relative to the repository root.
+    {% endif %}
+    {% if env.ACI_TOOL_U == '1' %}
+    {% if env.ACI_U_IMPLEMENTATION == 'sweagent_viewer' %}
+    File viewer commands are installed on PATH. Call them through the bash tool.
+    {% if env.ACI_TOOL_POLICY == 'tool_first' %}
+    For reading repository code, open the file with these commands before other shell reading.
+    Use ordinary shell reading when these commands cannot provide the needed content.
+    {% endif %}
+    They are SWE-agent's file viewer (tools/windowed), with SWE-agent's documentation. It shows
+    100 lines of the open file at a time; the open file and window position persist between commands.
+    - open "<path>" [<line_number>]: opens the file at the given path in the editor. If line_number is provided, the window will be move to include that line
+    - goto <line_number>: moves the window to show <line_number>
+    - scroll_up: moves the window up 100 lines
+    - scroll_down: moves the window down 100 lines
+    - create <filename>: creates and opens a new file with the given name
+    {% elif env.ACI_U_IMPLEMENTATION == 'sweagent_filemap' %}
+    File overview command is installed on PATH. Call it through the bash tool.
+    {% if env.ACI_TOOL_POLICY == 'tool_first' %}
+    When inspecting a Python file, first call filemap <file_path> for its contents.
+    Then use ordinary shell reading for the elided function bodies needed for the task.
+    {% endif %}
+    It is SWE-agent's filemap tool (tools/filemap), with SWE-agent's documentation:
+    - filemap <file_path>: Print the contents of a Python file, skipping lengthy function and method definitions.
+    Lines are numbered; elided bodies are shown as "... eliding lines N-M ...".
+    {% elif env.ACI_U_IMPLEMENTATION == 'codestruct' %}
+    Code reading command: readCode PATH [--selector NAME] [--line-start N --line-end M].
+    Call it through the bash tool. This is CodeStruct's reader with its documented UTF-8 fix.
+    {% if env.ACI_TOOL_POLICY == 'tool_first' %}
+    For reading repository code, first call readCode PATH without a selector or line range.
+    If it returns only signatures, request the needed function/class or line range next.
+    Use ordinary shell reading when this tool cannot provide the needed content.
+    {% endif %}
+    Files below 10,000 characters return full content; larger files return signatures.
+    --selector takes a name such as is_fits or Calculator.add, not 'def is_fits'.
+    --line-start and --line-end read exact 1-based line ranges, including non-code files.
+    A directory path can provide an overview or search for a named entity.
+    {% else %}
+    Structural overview command: agentless_skeleton FILE_PATH. Call it through the bash tool.
+    It reuses Agentless's get_skeleton with compress_assign=True for Python source.
+    {% if env.ACI_TOOL_POLICY == 'tool_first' %}
+    When inspecting a Python file, first call agentless_skeleton FILE_PATH for its structure.
+    Then use ordinary shell reading for the exact implementation needed for the task.
+    {% endif %}
+    Bodies become ellipses; long assignments are compressed. It reads the current file.
+    This is a structural overview, not executable source or a line-number map.
+    Use nl -ba or sed for exact source; parse failures return raw source.
+    {% endif %}
+    {% endif %}
+    {% if env.ACI_TOOL_E == '1' and env.ACI_E_IMPLEMENTATION == 'sweagent_lint' %}
+    File editing commands are installed on PATH. Call them through the bash tool.
+    {% if env.ACI_TOOL_POLICY == 'tool_first' %}
+    Use these editing commands before shell/Python rewrites when they support the change.
+    Use ordinary shell editing if these tools cannot express or apply the required change.
+    {% endif %}
+    They are SWE-agent's file viewer and linted editor (tools/windowed, tools/windowed_edit_linting),
+    with SWE-agent's documentation. The open file and window position persist between commands.
+    - open "<path>" [<line_number>]: opens the file at the given path in the editor. If line_number is provided, the window will be move to include that line
+    - goto <line_number>: moves the window to show <line_number>
+    - scroll_up: moves the window up 100 lines
+    - scroll_down: moves the window down 100 lines
+    - create <filename>: creates and opens a new file with the given name
+    - edit <start_line>:<end_line>, then <replacement_text>, then end_of_edit: Replaces lines <start_line> through <end_line> (inclusive) with the given text in the open file. All of the <replacement text> will be entered, so make sure your indentation is formatted properly. Please note that THIS COMMAND REQUIRES PROPER INDENTATION. If you'd like to add the line '        print(x)' you must fully write that out, with all those spaces before the code!
+    The replacement text is read from standard input up to a line containing only end_of_edit,
+    so pass it with a heredoc. Example:
+    edit 12:13 <<'EOF'
+        return value + 1
+    end_of_edit
+    EOF
+    Python edits that introduce syntax errors or undefined names are rejected and not applied.
+    {% elif env.ACI_TOOL_E == '1' and env.ACI_E_IMPLEMENTATION == 'sweagent_anthropic' %}
+    File editing command is installed on PATH. Call it through the bash tool.
+    {% if env.ACI_TOOL_POLICY == 'tool_first' %}
+    Use this editing command before shell/Python rewrites when it supports the change.
+    Use ordinary shell editing if this tool cannot express or apply the required change.
+    {% endif %}
+    It is SWE-agent's str_replace_editor (tools/edit_anthropic), with its documentation:
+    str_replace_editor <command> <path> [--file_text TEXT] [--view_range START END] [--old_str TEXT] [--new_str TEXT] [--insert_line N]
+    Custom editing tool for viewing, creating and editing files
+    * State is persistent across command calls and discussions with the user
+    * If `path` is a file, `view` displays the result of applying `cat -n`. If `path` is a directory, `view` lists non-hidden files and directories up to 2 levels deep
+    * The `create` command cannot be used if the specified `path` already exists as a file
+    * If a `command` generates a long output, it will be truncated and marked with `<response clipped>`
+    * The `undo_edit` command will revert the last edit made to the file at `path`
+    Notes for using the `str_replace` command:
+    * The `old_str` parameter should match EXACTLY one or more consecutive lines from the original file. Be mindful of whitespaces!
+    * If the `old_str` parameter is not unique in the file, the replacement will not be performed. Make sure to include enough context in `old_str` to make it unique
+    * The `new_str` parameter should contain the edited lines that should replace the `old_str`
+    Commands are view, create, str_replace, insert and undo_edit. `path` must be absolute, e.g.
+    /testbed/file.py. `insert` adds --new_str after line --insert_line. Quote text arguments;
+    bash $'...\n...' supports multiline text.
+    {% elif env.ACI_TOOL_E == '1' %}
+    Editing commands are installed on PATH. Call them through the bash tool.
+    {% if env.ACI_TOOL_POLICY == 'tool_first' %}
+    Use these editing commands before shell/Python rewrites when they support the change.
+    Use ordinary shell editing if these tools cannot express or apply the required change.
+    {% endif %}
+    - str_replace PATH OLD_TEXT [NEW_TEXT]: small text changes. OLD_TEXT must occur exactly
+      once. Omit NEW_TEXT or pass an empty string to delete the matched text.
+    - editCode PATH OPERATION SELECTOR [--replacement CODE]: CodeStruct's AST editor with
+      its documented UTF-8 offset fix. Use replace_node for whole-function/class rewrites,
+      insert_node to add nodes, and delete_node to remove nodes. Selectors include
+      functionName, ClassName, ClassName.methodName, start and end.
+    - create_file PATH [CONTENT]: create a file and missing parent directories.
+      This original command overwrites an existing file; do not use it for a small edit.
+    Prefer str_replace for small edits (< 5 lines); editCode is for adding/deleting functions
+    or classes and whole-function rewrites (>30% changed), following CodeStruct's guidance.
+    Quote all text arguments; bash $'...\n...' supports multiline content.
+    Do not include imports already present in the file in an AST replacement.
+    Inspect the output and resulting diff: these original CLIs can return exit code zero
+    even when they report an error. A zero exit code alone does not confirm an edit.
+    Example: editCode main.py replace_node answer --replacement $'def answer():\n    return 42'
+    {% endif %}
+    {% if env.ACI_CHECKED_EDIT is defined and env.ACI_CHECKED_EDIT == '1' %}
+    For text replacements in existing files, first use str_replace PATH through bash.
+    It reads one JSON object from stdin: old_str must match exactly once; new_str is
+    the replacement (omit it or use an empty string to delete). Use a quoted heredoc:
+    str_replace path/to/file.py <<'JSON'
+    {"old_str": "    return x + 1\n", "new_str": "    return x + 2\n"}
+    JSON
+    Encode a newline as \n and a literal backslash as \\ inside JSON strings.
+    Include sufficient original text to make the match unique; no line numbers or
+    regular expressions are used. Output distinguishes applied, unchanged and failed;
+    a failed match leaves the file unchanged and returns nonzero. Applied confirms a
+    text change, not correctness. Tracked changes show a diff with three context lines.
+    Use ordinary shell editing when this command cannot express the required change.
+    {% endif %}
+    {%- if env.ACI_NODE_EDIT is defined and env.ACI_NODE_EDIT == '1' %}
+    {%- if env.get('ACI_CHECKED_EDIT') == '1' %}
+    Use str_replace for localized changes inside a definition; preserve the rest
+    of its body. Reserve editCode for changes that require replacing the complete
+    definition. Do not rewrite a long function just to change a few lines.
+    {%- else %}
+    For replacing an existing Python function or method, first use the installed
+    {%- endif %}
+    {% if env.ACI_NODE_IMPLEMENTATION is defined and env.ACI_NODE_IMPLEMENTATION == 'definition' %}ACI-Lens{% else %}CodeStruct{% endif %} editCode command with a qualified name and literal source on stdin:
+    editCode path/to/file.py replace_node ClassName.method_name --replacement-stdin <<'PY'
+    def method_name(self, value):
+        return value + 1
+    PY
+    Supply the complete definition, including its unchanged body/docstring parts.
+    {%- if env.ACI_NODE_IMPLEMENTATION is defined and env.ACI_NODE_IMPLEMENTATION == 'definition' %}
+    Use the full lexical path, such as ClassName.method_name or outer.inner.
+    Exact paths take priority: f selects a top-level f if present. Otherwise a
+    unique short function/class name is accepted. Retain the name and kind.
+    {%- else %}
+    A function uses its unique name. Dotted selectors mean ClassName.method_name;
+    for a function-local helper use its unique short name, not outer.inner.
+    {%- endif %}
+    Current syntax determines the exact
+    target boundaries; do not calculate line numbers or write a helper script to
+    find the end of this definition. Duplicate/missing selectors and syntax errors
+    are reported without applying the proposed edit.
+    {%- if env.ACI_NODE_IMPLEMENTATION is defined and env.ACI_NODE_IMPLEMENTATION == 'definition' %}
+    Original decorators are retained by default. To intentionally change or remove
+    them, add --declarations and supply the complete declaration with all desired
+    decorators. If you change parameters, update the affected callers separately.
+    {%- else %}
+    Original decorators remain outside the selected definition; do not repeat them
+    in the replacement.
+    {%- endif %}
+    The quoted heredoc preserves literal backslashes in the replacement source.
+    Output reports applied/unchanged/failed and a bounded diff with three context
+    lines. Applied is a text change, not a correctness verdict. Use ordinary shell
+    editing for changes this command cannot express.
+    {%- endif %}
+    {%- if env.ACI_EDIT_BOUND is defined and env.ACI_EDIT_BOUND == '1' %}
+    Grep's Python file headers include [edit-version: VERSION]. Before editing
+    existing Python files, select the intended qualified definitions at that
+    version with leading comments in the same bash call as the ordinary edit:
+    # aci-target: path/to/file.py::ClassName.method_name@VERSION
+    Use the actual 12-character version from the file's grep output, and the full
+    name from its class/method header. Repeat the comment for multiple targets or
+    files. Declarations apply only to that command. To insert methods select their
+    parent class; for imports or module-wide changes select <module>. Select the
+    smallest scopes covering the intended change. Continue ordinary shell editing.
+    A stale version or ambiguous target prevents the command from running. At exit,
+    if any changed existing tracked Python file is undeclared, invalid, or changed
+    outside selected scopes, all existing Python changes from that command are
+    restored. A recovery JSON preserves the proposal. Otherwise an accepted receipt
+    gives the current file versions for later edits. Acceptance is not correctness.
+    New files and non-Python files stay native. A native exit code describes the
+    command, while the receipt describes acceptance. Tests within a rejected edit
+    call ran before restoration; rerun them on current files. Submit separately
+    from edits. Use grep again if a needed version is absent or stale.
+    {%- elif env.ACI_EDIT_SCOPE is defined and env.ACI_EDIT_SCOPE == '1' %}
+    When search/read identifies the Python code you intend to edit, declare the
+    target in leading comments of that bash call, before its ordinary commands:
+    # aci-target: path/to/file.py::ClassName.method_name
+    sed -n 'START,ENDp' path/to/file.py
+    Use actual numeric lines in sed. Top-level functions use function_name.
+    Repeat the target comment for multiple methods/files; a declaration replaces
+    the previous target set. Select a class for a class-wide change, or <module>
+    for a module-level change (imports/new definitions). Use the smallest scopes
+    that cover your intended change. Reading without this comment selects nothing
+    new. Targets persist across bash calls; use # aci-target: clear to clear them.
+    {%- if env.ACI_EDIT_SCOPE_APPLY is defined and env.ACI_EDIT_SCOPE_APPLY == '1' %}
+    At normal command exit, the selected existing tracked Python files keep only
+    changes to these definitions. Outside source is restored to pre-command bytes.
+    Invalid/missing definitions restore that file's pre-command source. Feedback
+    reports accepted/projected/rejected and a recovery path for discarded proposals.
+    To add imports/helpers or rename/delete definitions, first select their parent
+    class or <module>, then edit or retry the saved proposal. Other files stay native.
+    A command's exit code describes command execution, not edit acceptance. Tests
+    within the same call precede writeback; after projection/rejection, rerun them
+    on current files. Submit separately from edits. Continue ordinary shell/Python
+    editing; this protection is per file and may not run when a shell is killed.
+    {%- else %}
+    The environment resolves current AST boundaries and reports whether later
+    tracked Python edits stayed inside the selected targets. Outside-target means
+    other source changed: inspect it and either correct unintended edits or select
+    the additional intended targets. Unavailable/stale is not a pass. Feedback
+    does not block or undo any command. Continue using ordinary shell/Python edits.
+    {%- endif %}
+    {%- endif %}
+    {%- if env.ACI_OUTPUT_CHARS is defined %}
+    Command output limit: {{ env.ACI_OUTPUT_CHARS }} characters
+    {%- endif %}
+    {% if env.get('ACI_SCRATCH_DIR') %}
+    Store temporary reproduction/debug scripts and their outputs in {{ env.ACI_SCRATCH_DIR }},
+    outside the repository. Keep actual product modules, committed tests and configuration
+    in their normal locations. Run scratch scripts from the repository with its import path,
+    e.g. PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}" python "{{ env.ACI_SCRATCH_DIR }}/reproduce.py".
+    {% endif %}
+model:
+  cost_tracking: ignore_errors
+  model_kwargs:
+    api_base: http://127.0.0.1:18002/v1
+    seed: 42
+environment:
+  environment_class: docker
+  env:
+    ACI_TOOL_S: '0'
+    ACI_S_IMPLEMENTATION: autocoderover
+    ACI_TOOL_U: '0'
+    ACI_U_IMPLEMENTATION: codestruct
+    ACI_TOOL_POLICY: optional
+    ACI_TOOL_E: '0'
+    ACI_E_IMPLEMENTATION: codestruct
+    # V' (tools/slcat/edit-diff/related_tests.py), used only when a condition sets ACI_EDIT_TESTS=1
+    ACI_TESTS_FILES: '3'      # related test files run per edit
+    ACI_TESTS_TIMEOUT: '180'  # seconds per run (current tree, then the base copy if something failed)
+    ACI_TESTS_CHARS: '1500'   # characters of the result shown
+run:
+  env_startup_command: |
+    set -eu
+    git reset --hard {{ base_commit }}
+    git clean -fd
+    if [ -n "${ACI_SCRATCH_DIR:-}" ]; then
+      case "$ACI_SCRATCH_DIR" in /tmp/*) mkdir -p "$ACI_SCRATCH_DIR" ;; *) exit 64 ;; esac
+    fi
+    if [ "${ACI_TESTS_SCOPE:-}" = 1 ] || [ "${ACI_TESTS_CONTEXT:-}" = issue ] || [ "${ACI_TESTS_CONTEXT:-}" = scope ]; then
+      cat > "$(git rev-parse --git-path aci-test-issue.json)" <<'ACI_PUBLIC_ISSUE_JSON'
+    {{ problem_statement | default('') | tojson }}
+    ACI_PUBLIC_ISSUE_JSON
+    fi
+    mkdir -p /root/aci-tools
+    for tool in /opt/aci-tools/*; do
+      [ -d "$tool" ] || continue
+      cp -a "$tool" /root/aci-tools/
+      uv venv --python "${ACI_TOOL_PYTHON:-3.12}" "/root/aci-tools/${tool##*/}/.venv"
+      uv pip install --python "/root/aci-tools/${tool##*/}/.venv/bin/python" -r "$tool/requirements.txt"
+      if [ -d "$tool/bin" ]; then
+        for command in /root/aci-tools/"${tool##*/}"/bin/*; do
+          [ "${command##*/}" = _run_tool ] || ln -s "$command" /usr/local/bin/
+        done
+      fi
+    done
+    # SWE-agent bundles (tools/sweagent-*): repeat SWE-agent's install step (sweagent/tools/tools.py
+    # _install_commands): chmod +x the upstream bins, then source each upstream install.sh in one
+    # shell, in the config's bundle order. Its pip lines are no-ops: the private venv has them.
+    for order in /root/aci-tools/*/upstream/ORDER; do
+      [ -f "$order" ] || continue
+      up="${order%/ORDER}"
+      chmod +x "$up"/*/bin/*
+      ( set +u
+        pip() { :; }
+        export PATH="${up%/upstream}/.venv/bin:$(printf '%s:' "$up"/*/bin)$PATH"
+        while read -r b; do
+          [ -f "$up/$b/install.sh" ] || continue
+          cd "$up/$b"
+          . "$up/$b/install.sh"
+        done < "$order" )
+    done
+    if [ "$ACI_TOOL_S" = 1 ] && [ "$ACI_S_IMPLEMENTATION" = autocoderover ]; then
+      /root/aci-tools/search/.venv/bin/python /root/aci-tools/search/search_dispatch.py --prepare "$PWD"
+    fi
+    # RepoGraph reads the graph of the original repository from /graph.pkl and /tags.json; it is
+    # built per task before the run (studies/tool-variants/repograph/build_graph.sh) and mounted read-only.
+    if [ "$ACI_TOOL_S" = 1 ] && [ "$ACI_S_IMPLEMENTATION" = repograph ]; then
+      ln -sf /opt/aci-repograph/{{ instance_id }}/graph.pkl /graph.pkl
+      ln -sf /opt/aci-repograph/{{ instance_id }}/tags.json /tags.json
+      [ -s /graph.pkl ] && [ -s /tags.json ]
+    fi
+    if [ "${ACI_TESTS_CONTEXT:-}" = testmon ]; then
+      ( set +u
+        . "${ACI_NEXT_BASH_ENV:-/root/.bashrc}"
+        /root/aci-tools/edit-diff/.venv/bin/python /root/aci-tools/edit-diff/testmon_tests.py install /root/aci-testmon
+        index_dir=/opt/aci-testmon-index/{{ instance_id }}
+        /root/aci-tools/edit-diff/.venv/bin/python /root/aci-tools/edit-diff/testmon_tests.py check "$index_dir/index.json"
+        ln -sfn "$index_dir" "$(git rev-parse --git-path aci-testmon)" )
+    fi
+    if [ "${ACI_TESTS_CONTEXT:-}" = impact ]; then
+      index_dir=/opt/aci-test-index/{{ instance_id }}
+      [ -s "$index_dir/index.json" ]
+      index_link=$(git rev-parse --git-path aci-test-index)
+      if [ -e "$index_link" ] && [ ! -L "$index_link" ]; then
+        echo 'existing local test index; use a fresh condition container' >&2
+        exit 1
+      fi
+      ln -sfn "$index_dir" "$index_link"
+      # On the very first startup BASH_ENV may not exist until the tools above
+      # are copied. Validate with the same native environment as later actions.
+      ( set +u
+        . "${ACI_NEXT_BASH_ENV:-/root/.bashrc}"
+        /root/aci-tools/edit-diff/.venv/bin/python /root/aci-tools/edit-diff/impact_tests.py check "$index_dir/index.json" )
+    fi

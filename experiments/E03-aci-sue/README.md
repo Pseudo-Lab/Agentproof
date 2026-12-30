@@ -1,5 +1,7 @@
 # E03 — SWE-agent · CodeStruct · SLACT 도구 구성
 
+[논문 본실험의 QAT 재현 패키지](reproduction/README.md)
+
 같은 mini-swe-agent 실행 루프에서 사용할 도구를 세 계열로 구분한다.
 우리 방법의 문서·결과 표기는 **SLACT**이며, 자체 도구 폴더 이름은 요청한 `slcat/`을 사용한다.
 [방법론과 과거 파일럿](CARD.md) · [외부 원본 버전](configs/upstreams.lock.json)

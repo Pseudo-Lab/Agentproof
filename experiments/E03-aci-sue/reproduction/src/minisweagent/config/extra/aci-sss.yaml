@@ -1,0 +1,53 @@
+environment:
+  env:
+    ACI_TOOL_S: '0'
+    ACI_TOOL_U: '0'
+    ACI_TOOL_E: '0'
+    ACI_EDIT_READBACK: '0'
+    ACI_EDIT_DIFF: only
+    ACI_EDIT_TESTS: '1'
+    ACI_TESTS_PREPARED_BASELINE: '0'
+    ACI_TESTS_EARLY_CURRENT: '0'
+    ACI_TESTS_REUSE: '1'
+    ACI_TESTS_COMPACT: '1'
+    ACI_COMPACT_HISTORY: '0'
+    ACI_ADAPTIVE_BUDGET: '1'
+    ACI_READ_ONLY_COMMANDS: '1'
+    ACI_SYNTAX_GUARD: '1'
+    ACI_EDIT_LINT_WARN: '1'
+    ACI_TESTS_FILES: '3'
+    ACI_TESTS_TIMEOUT: '180'
+    ACI_TESTS_CHARS: '1500'
+    ACI_OUTPUT_CHARS: '3000'
+    ACI_SCRATCH_DIR: /tmp/aci-scratch
+run:
+  env_startup_command: |
+    set -eu
+    git reset --hard {{ base_commit }}
+    git clean -fd
+    if [ -n "${ACI_SCRATCH_DIR:-}" ]; then
+      case "$ACI_SCRATCH_DIR" in /tmp/*) mkdir -p "$ACI_SCRATCH_DIR" ;; *) exit 64 ;; esac
+    fi
+    tool_dir=${ACI_TOOL_DIR:-/root/aci-tools}
+    tool_bin=${ACI_TOOL_BIN_DIR:-/usr/local/bin}
+    mkdir -p "$tool_dir"
+    for tool in "${ACI_TOOL_SOURCE_DIR:-/opt/aci-tools}"/*; do
+      [ -d "$tool" ] || continue
+      cp -a "$tool" "$tool_dir/"
+      uv venv --python "${ACI_TOOL_PYTHON:-3.12}" "$tool_dir/${tool##*/}/.venv"
+      uv pip install --python "$tool_dir/${tool##*/}/.venv/bin/python" -r "$tool/requirements.txt"
+      if [ -d "$tool/bin" ]; then ln -s "$tool_dir/${tool##*/}"/bin/* "$tool_bin/"; fi
+    done
+    if [ "${ACI_TESTS_CONTEXT:-}" = impact ]; then
+      index_dir=${ACI_TEST_INDEX_ROOT:-/opt/aci-test-index}/{{ instance_id }}
+      [ -s "$index_dir/index.json" ]
+      index_link=$(git rev-parse --git-path aci-test-index)
+      if [ -e "$index_link" ] && [ ! -L "$index_link" ]; then
+        echo 'existing local test index; use a fresh condition container' >&2
+        exit 1
+      fi
+      ln -sfn "$index_dir" "$index_link"
+      ( set +u
+        . "${ACI_NEXT_BASH_ENV:-/root/.bashrc}"
+        "$tool_dir/edit-diff/.venv/bin/python" "$tool_dir/edit-diff/impact_tests.py" check "$index_dir/index.json" )
+    fi
